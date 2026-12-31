@@ -165,10 +165,11 @@ abstract class ManifestAllowlist : DefaultTask() {
             val nodes = doc.getElementsByTagName(tag)
             for (i in 0 until nodes.length) {
                 val name = nodes.item(i).attributes.getNamedItem("android:name").nodeValue
-                found += "$tag ${name.replace(applicationId.get(), "\${applicationId}")}"
+                found += "$tag $name"
             }
         }
-        val allowed = allowlist.get().asFile.readLines().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+        val allowed = allowlist.get().asFile.readLines()
+            .map { it.substringBefore('#').trim().replace("\${applicationId}", applicationId.get()) }.filter { it.isNotEmpty() }
             .filter { debug.get() || !it.endsWith(" debug") }.map { it.removeSuffix(" debug") }.toSortedSet()
         val extra = found - allowed
         val gone = allowed - found

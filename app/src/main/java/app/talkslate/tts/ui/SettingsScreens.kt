@@ -406,7 +406,7 @@ fun DocumentScreen(title: String, paragraphs: List<String>, onBack: () -> Unit) 
         items(paragraphs) { p ->
             val heading = p.startsWith("#")
             val text = p.trimStart('#', ' ').replace(Regex("\\[([^]]+)]\\(([^)]+)\\)"), "$1 ($2)").replace("**", "").replace("`", "")
-                .replace(Regex("(?m)^[-*] "), "• ").let { if (heading || "\n• " in it || it.startsWith("• ")) it else it.replace('\n', ' ') }
+                .replace(Regex("(?m)^[-*] "), "• ").let { if (heading || "\n• " in it || it.startsWith("• ")) it else it.trim().replace(Regex("\\s*\n\\s*"), " ") }
             Label(text, Modifier.padding(top = if (heading) 8.dp else 0.dp), size = if (heading) 19 else 15, weight = if (heading) FontWeight.SemiBold else null)
         }
         item { Spacer(Modifier.height(20.dp)) }
