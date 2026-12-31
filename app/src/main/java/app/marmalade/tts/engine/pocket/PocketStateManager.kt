@@ -109,11 +109,27 @@ class PocketStateSlot(
         return when (dtype) {
             PocketBundle.StateDtype.FLOAT32 ->
                 OnnxTensor.createTensor(env, buffer.asFloatBuffer(), shape)
+            PocketBundle.StateDtype.FLOAT16 ->
+                OnnxTensor.createTensor(env, buffer, shape, OnnxJavaType.FLOAT16)
             PocketBundle.StateDtype.INT64 ->
                 OnnxTensor.createTensor(env, buffer.asLongBuffer(), shape)
             PocketBundle.StateDtype.BOOL ->
                 OnnxTensor.createTensor(env, buffer, shape, OnnxJavaType.BOOL)
         }
+    }
+
+    /** Write half-precision [values] from the start of the slot; the rest keeps its fill. */
+    fun write(values: ShortArray) {
+        check(dtype == PocketBundle.StateDtype.FLOAT16 && values.size <= elementCount(shape))
+        val b = buffer.duplicate().order(ByteOrder.nativeOrder())
+        b.clear()
+        b.asShortBuffer().put(values)
+    }
+
+    /** Set a one-value INT64 slot (a cache position). */
+    fun write(value: Long) {
+        check(dtype == PocketBundle.StateDtype.INT64 && elementCount(shape) == 1)
+        buffer.putLong(0, value)
     }
 
     /**
@@ -144,6 +160,12 @@ class PocketStateSlot(
                     val src = out.floatBuffer
                     src.position(0); src.limit(outElements)
                     buffer.asFloatBuffer().put(src)
+                }
+                PocketBundle.StateDtype.FLOAT16 -> {
+                    val src = out.byteBuffer
+                    src.position(0); src.limit(outElements * elementBytes)
+                    buffer.put(src)
+                    buffer.position(0)
                 }
                 PocketBundle.StateDtype.INT64 -> {
                     val src = out.longBuffer
@@ -238,6 +260,7 @@ private fun newNativeDirectBuffer(byteCount: Int): ByteBuffer =
 
 private fun bytesPerElement(dtype: PocketBundle.StateDtype): Int = when (dtype) {
     PocketBundle.StateDtype.FLOAT32 -> 4
+    PocketBundle.StateDtype.FLOAT16 -> 2
     PocketBundle.StateDtype.INT64 -> 8
     PocketBundle.StateDtype.BOOL -> 1
 }
@@ -261,6 +284,14 @@ private fun fillRange(
             fb.position(0); fb.limit(elementCount)
             // Avoid allocating a temp array — write the constant directly.
             for (i in 0 until elementCount) fb.put(v)
+        }
+        PocketBundle.StateDtype.FLOAT16 -> {
+            val v: Short = when (fill) {
+                PocketBundle.StateFill.NAN -> 0x7E00
+                PocketBundle.StateFill.ONES -> 0x3C00
+                PocketBundle.StateFill.ZEROS, PocketBundle.StateFill.EMPTY -> 0
+            }
+            for (i in 0 until elementCount) buffer.putShort(i * 2, v)
         }
         PocketBundle.StateDtype.INT64 -> {
             val v: Long = when (fill) {

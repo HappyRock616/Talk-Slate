@@ -32,7 +32,8 @@ object PocketSessionPlan {
     private val HALF_THREADS = setOf("flow", "dec")
 
     fun resolve(threads: Int, knob: (String) -> String?): Map<String, PocketGraphConfig> {
-        val xnnpack = graphSet(knob("pocket.xnnpack"), default = GRAPHS.toSet())
+        // The decoder runs a little faster without it on the Pixel 5 (schema 2 model, frame by frame: 0.71 of real time vs 0.74).
+        val xnnpack = graphSet(knob("pocket.xnnpack"), default = GRAPHS.toSet() - "dec")
         val spin = graphSet(knob("pocket.spin"), default = emptySet())
         return GRAPHS.associateWith { g ->
             val defaultThreads = if (g in HALF_THREADS) (threads / 2).coerceAtLeast(2) else threads

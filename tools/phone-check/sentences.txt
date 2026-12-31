@@ -1,0 +1,6 @@
+# One request per line, as an app would send them.
+Sure, I can help with that.
+I checked the server logs, and everything looks fine now. Do you want me to restart it anyway?
+Your meeting with Dr. Patel is at 3:30 PM on Thursday, and it should take about forty-five minutes.
+The quick brown fox jumps over the lazy dog, and then it settles down for a long afternoon nap in the sun.
+Here's what I found. The update finished at 6:15 this morning, two backups are waiting, and the disk is 82% full. Nothing needs your attention right now, but I'd clear some space before the weekend.

@@ -30,10 +30,18 @@ object PocketMimiBatch {
      */
     fun ringCapacity(manifest: List<PocketBundle.StateSpec>, axis: Int = PocketBundle.MIMI_RING_AXIS): Int =
         manifest.filter {
-            it.dtype == PocketBundle.StateDtype.FLOAT32 && it.shape.size == 5 && !it.path.startsWith("encoder")
+            (it.dtype == PocketBundle.StateDtype.FLOAT32 && it.shape.size == 5 && !it.path.startsWith("encoder")) ||
+                PocketCacheShapes.isHalfCache(it)
         }
-            .minOfOrNull { it.shape[axis].toInt() }
+            .minOfOrNull { it.shape[if (PocketCacheShapes.isHalfCache(it)) 1 else axis].toInt() }
             ?: error("mimi state manifest has no attention cache")
+
+    /**
+     * Frames per slice where the ring only takes one frame a run (schema 2: a
+     * ring exactly [CONTEXT] long, as upstream decodes it). The slice is then
+     * decoded frame by frame.
+     */
+    const val MAX_SLICE = 46
 
     /** Split [numFrames] into consecutive runs of at most [batch] frames. */
     fun batches(numFrames: Int, batch: Int): List<IntRange> {
@@ -69,7 +77,7 @@ object PocketCacheShapes {
 
     /** Rows in flow_lm_main's KV caches `[2,1,L,16,64]` as [manifest] declares them. */
     fun flowRows(manifest: List<PocketBundle.StateSpec>): Int =
-        manifest.filter(::isCache).minOfOrNull { it.shape[2].toInt() }
+        manifest.filter { isCache(it) || isHalfCache(it) }.minOfOrNull { it.shape[if (isHalfCache(it)) 1 else 2].toInt() }
             ?: error("flow_lm state manifest has no KV cache")
 
     /**
@@ -80,6 +88,10 @@ object PocketCacheShapes {
      */
     fun frameBudget(maxFrames: Int, cacheRows: Int, promptRows: Int, tokens: Int): Int =
         minOf(maxFrames, cacheRows - promptRows - tokens).coerceAtLeast(0)
+
+    /** A schema 2 cache: keys or values alone, `[1, rows, heads, dim]` in half precision. */
+    fun isHalfCache(spec: PocketBundle.StateSpec) =
+        spec.dtype == PocketBundle.StateDtype.FLOAT16 && spec.shape.size == 4
 
     private fun isCache(spec: PocketBundle.StateSpec) =
         spec.dtype == PocketBundle.StateDtype.FLOAT32 && spec.shape.size == 5

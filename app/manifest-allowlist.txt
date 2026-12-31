@@ -52,6 +52,7 @@ service app.marmalade.tts.service.MarmaladeKeepaliveService  # keeps the engine 
 service androidx.room.MultiInstanceInvalidationService       # Room, not exported
 service app.marmalade.tts.devbench.EngineBenchService  debug # adb-only bench (src/debug), DUMP-guarded
 service app.marmalade.tts.devbench.OnnxBenchService    debug # the same
+service app.marmalade.tts.devbench.OtherEngineBenchService debug # the same
 service app.marmalade.tts.devbench.DevStateService     debug # the same
 service app.marmalade.tts.devbench.VoiceSampleService  debug # the same
 

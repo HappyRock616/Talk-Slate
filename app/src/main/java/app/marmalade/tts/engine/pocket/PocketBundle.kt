@@ -132,6 +132,9 @@ data class PocketBundle(
      */
     val mimiRingAxis: Int = MIMI_RING_AXIS,
 ) {
+    /** Whether bundle.json leaves the states to the graphs ([PocketGraphStates], filled in once they are loaded). */
+    val statesFromGraphs: Boolean get() = flowLmStateManifest.isEmpty() || mimiStateManifest.isEmpty()
+
     /**
      * Filenames for the 4 ONNX graphs the engine loads. Naming is variant-
      * specific — e.g. the original int8 bundle uses `*_int8.onnx`, the
@@ -179,7 +182,8 @@ data class PocketBundle(
             listOf(index, inputName, outputName, dtype, fill, path).hashCode() * 31 + shape.contentHashCode()
     }
 
-    enum class StateDtype { FLOAT32, INT64, BOOL }
+    /** FLOAT16: the KV caches of schema 2 exports. */
+    enum class StateDtype { FLOAT32, FLOAT16, INT64, BOOL }
 
     /**
      * Fill policy from `bundle.json`. Each kind maps to a different
@@ -231,10 +235,14 @@ data class PocketBundle(
                 } else {
                     json.getInt("model_recommended_frames_after_eos")
                 },
-                onnxFiles = parseOnnxFiles(json.optJSONObject("onnx_files")),
+                onnxFiles = if (json.has("onnx_files") || json.has("flow_lm_state_manifest")) {
+                    parseOnnxFiles(json.optJSONObject("onnx_files"))
+                } else {
+                    findOnnxFiles(file.absoluteFile.parentFile)
+                },
                 quantizationVariant = json.optString("quantization_variant", "int8"),
-                flowLmStateManifest = parseManifest(json.getJSONArray("flow_lm_state_manifest")),
-                mimiStateManifest = parseManifest(json.getJSONArray("mimi_state_manifest")),
+                flowLmStateManifest = json.optJSONArray("flow_lm_state_manifest")?.let(::parseManifest).orEmpty(),
+                mimiStateManifest = json.optJSONArray("mimi_state_manifest")?.let(::parseManifest).orEmpty(),
                 flowConditioningDim = json.optInt("flow_conditioning_dim", json.getInt("conditioning_dim")),
                 eosThreshold = json.optDouble("eos_threshold", PocketEosGate.THRESHOLD.toDouble()).toFloat(),
                 minFramesBeforeEos = json.optInt("min_frames_before_eos", 0),
@@ -263,6 +271,23 @@ data class PocketBundle(
                 mimiDecoder = obj.getString("mimi_decoder"),
                 flowLmMain = obj.getString("flow_lm_main"),
                 flowLmFlow = obj.getString("flow_lm_flow"),
+            )
+        }
+
+        /**
+         * The graphs beside a bundle.json that doesn't name them (schema 2):
+         * int8 for flow_lm_main, where it is much faster, full precision for
+         * the rest, where int8 is audible; whichever of the two is there.
+         */
+        private fun findOnnxFiles(dir: File?): OnnxFiles {
+            fun pick(first: String, second: String) = if (File(dir, first).isFile || !File(dir, second).isFile) first else second
+            fun full(graph: String) = pick("$graph.onnx", "${graph}_int8.onnx")
+            return OnnxFiles(
+                textConditioner = full("text_conditioner"),
+                namesEncoder = false,
+                mimiDecoder = full("mimi_decoder"),
+                flowLmMain = pick("flow_lm_main_int8.onnx", "flow_lm_main.onnx"),
+                flowLmFlow = full("flow_lm_flow"),
             )
         }
 

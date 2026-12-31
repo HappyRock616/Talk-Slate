@@ -56,6 +56,7 @@ internal object PocketVoiceFiles {
     fun offeredKeys(engine: String): Set<String> = offered.getOrPut(engine) {
         when (engine) {
             SmallPocket.ENGINE -> SmallPocket.voices.mapTo(HashSet()) { it.id.substringAfter(':') }
+            PocketVoiceCatalog.ENGINE -> SharedVoices.forEngine(engine).mapTo(HashSet()) { it.key } + SAVED_VOICES
             else -> SharedVoices.forEngine(engine).mapTo(HashSet()) { it.key }
         }
     }
@@ -69,6 +70,10 @@ internal object PocketVoiceFiles {
     fun hasEncoder(engineDir: File, bundle: PocketBundle): Boolean =
         bundle.onnxFiles.namesEncoder ||
             engineDir.listFiles().orEmpty().any { it.name.endsWith(".onnx") && "encoder" in it.name }
+
+    /** Kyutai's ready-made women's voices for the current English model ([PocketSavedVoice]). */
+    val SAVED_VOICES: Set<String> =
+        setOf("caro_davy", "eve", "alba", "anna", "azelma", "eponine", "fantine", "jane", "mary", "vera")
 
     private val CATALOG_IDS: Set<String> =
         (PocketVoiceCatalog.voices + PocketLanguages.all.flatMap { it.voices }).mapTo(HashSet()) { it.id }

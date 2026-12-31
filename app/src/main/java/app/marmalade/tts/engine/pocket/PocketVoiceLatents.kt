@@ -41,7 +41,7 @@ internal object PocketVoiceLatents {
 
     /** Whether [key] has a shared latent and [engineDir] the projection that makes it this engine's voice. */
     fun has(engineDir: File, key: String): Boolean =
-        key in keys && File(engineDir, PROJECTION).let { it.isFile && it.length() > 0L }
+        PocketSavedVoice.fileFor(engineDir, key).isFile || key in keys && File(engineDir, PROJECTION).let { it.isFile && it.length() > 0L }
 
     /**
      * Whether [engineDir]'s projection is whole: a readable float32 `.npy` of

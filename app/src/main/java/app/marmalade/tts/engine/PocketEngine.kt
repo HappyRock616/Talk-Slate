@@ -27,7 +27,11 @@ import app.marmalade.tts.engine.pocket.PocketStates
 import app.marmalade.tts.engine.pocket.PocketTokenSplit
 import app.marmalade.tts.engine.pocket.PocketTokenizer
 import app.marmalade.tts.engine.pocket.PocketInitStates
+import app.marmalade.tts.engine.pocket.PocketCachePatch
 import app.marmalade.tts.engine.pocket.PocketCacheShapes
+import app.marmalade.tts.engine.pocket.PocketGraphStates
+import app.marmalade.tts.engine.pocket.PocketSavedVoice
+import app.marmalade.tts.engine.pocket.PocketVoice
 import app.marmalade.tts.engine.pocket.PocketMimiBatch
 import app.marmalade.tts.engine.pocket.PocketPcm
 import app.marmalade.tts.engine.pocket.PocketSessionPlan
@@ -239,7 +243,7 @@ open class PocketEngine(
      */
     private var voicePrompt: VoicePrompt? = null
 
-    private class VoicePrompt(val embedding: FloatArray, val cacheLen: Int?, val frame: StateFrame)
+    private class VoicePrompt(val voice: PocketVoice, val cacheLen: Int?, val frame: StateFrame)
 
     /**
      * Latent frames per mimi_decoder run (#15 "D"): consecutive batches no
@@ -248,6 +252,12 @@ open class PocketEngine(
      * frame count.
      */
     private var decodeBatch = 0
+
+    /** Latent frames per mimi_decoder run within a slice; smaller than [decodeBatch] only for a ring that takes one frame. */
+    private var decodeRun = 0
+
+    /** Whether flow_lm_flow takes its conditioning as `[1, dim]`; schema 2 exports take `[dim]`. */
+    private var flowCondBatched = true
 
     /**
      * #15 "E": audio is decoded and sent in slices while the AR loop runs
@@ -311,7 +321,7 @@ open class PocketEngine(
     private var bosBeforeVoice: FloatArray? = null
 
     /** In-memory cache of voice embeddings. */
-    private val voiceEmbeddings: ConcurrentHashMap<String, FloatArray> = ConcurrentHashMap()
+    private val voiceEmbeddings: ConcurrentHashMap<String, PocketVoice> = ConcurrentHashMap()
 
     /**
      * P-D: async warmup. The engine reports "loaded" as soon as its sessions
@@ -492,7 +502,7 @@ open class PocketEngine(
             "$g=${c.threads}t${if (c.xnnpack) "+xnn" else ""}${if (c.spin) "+spin" else ""}"
         } + (if (profileDir != null) " ortProfile=$profileRequestsLeft" else "") +
             (seed?.let { " seed=$it" } ?: "") + (if (outputStage) "" else " outputStage=off") + (if (voiceEq) "" else " eq=off") + " decode=$decodeBatch stream=$streamMode safety=$decodeSafety" +
-            " cacheLen=${flowCacheLenKnob ?: if (flowCacheDynamic) "per-voice" else "1000"}" +
+            " cacheLen=${flowCacheLenKnob ?: if (flowCacheDynamic) "per-voice" else PocketCacheShapes.flowRows(bundle!!.flowLmStateManifest)} run=$decodeRun" +
             " mimiCap=${PocketMimiBatch.ringCapacity(mimiManifest, bundle!!.mimiRingAxis)} eosConfirm=$eosConfirm" +
             (if (eosTrace) " eosTrace" else ""))
         fun session(graph: String, fileName: String): OrtSession {
@@ -508,8 +518,24 @@ open class PocketEngine(
         fun file(graph: String, default: String) = knob("pocket.file.$graph") ?: default
         textCondSession = session("text", file("text", files.textConditioner))
         mimiDecoderSession = session("dec", file("dec", files.mimiDecoder))
-        flowLmMainSession = session("main", file("main", files.flowLmMain))
+        val mainFile = file("main", files.flowLmMain)
+        if (bundle!!.statesFromGraphs) {
+            // Knob `pocket.cacheLen`: another length, to measure what the short one saves.
+            val rows = flowCacheLenKnob ?: FLOW_CACHE_ROWS
+            flowCacheLenKnob = null
+            val other = if (rows == EXPORTED_CACHE_ROWS) FLOW_CACHE_ROWS else EXPORTED_CACHE_ROWS
+            val patched = PocketCachePatch.apply(File(engineDir, mainFile), other, rows)
+            if (patched > 0) Log.i(TAG, "flow_lm_main: $patched cache lengths set to $rows")
+        }
+        flowLmMainSession = session("main", mainFile)
         flowLmFlowSession = session("flow", file("flow", files.flowLmFlow))
+        flowCondBatched = ((flowLmFlowSession!!.inputInfo["c"]?.info as? ai.onnxruntime.TensorInfo)?.shape?.size ?: 2) != 1
+        if (bundle!!.statesFromGraphs) {
+            bundle = bundle!!.copy(
+                flowLmStateManifest = PocketGraphStates.manifestOf(flowLmMainSession!!),
+                mimiStateManifest = PocketGraphStates.manifestOf(mimiDecoderSession!!),
+            )
+        }
 
         // #15 "F": graphs exported with a symbolic cache axis take shorter
         // caches (a cache's declared shape has -1 there; the shipped ones say 1000).
@@ -523,7 +549,10 @@ open class PocketEngine(
             ?: if (dynamic(mimiDecoderSession!!, bundle!!.mimiStateManifest, ringAxis)) PocketCacheShapes.DYNAMIC_MIMI_CAPACITY else null
         mimiManifest = mimiCap?.let { PocketCacheShapes.mimi(bundle!!.mimiStateManifest, it, ringAxis) } ?: bundle!!.mimiStateManifest
         val exact = PocketMimiBatch.maxExactBatch(PocketMimiBatch.ringCapacity(mimiManifest, ringAxis))
-        decodeBatch = (decodeKnob?.toIntOrNull() ?: exact).coerceIn(1, exact)
+        val slice = if (exact == 1) PocketMimiBatch.MAX_SLICE else exact
+        decodeBatch = (decodeKnob?.toIntOrNull() ?: slice).coerceIn(1, slice)
+        // Knob `pocket.decodeRun`: more frames a run than the ring takes exactly, to measure what that would save.
+        decodeRun = knob("pocket.decodeRun")?.toIntOrNull()?.coerceIn(1, slice) ?: exact
         logPlan()
 
         mimiState = PocketInitStates.shared.acquire(mimiManifest)
@@ -1005,7 +1034,7 @@ open class PocketEngine(
         turn: HorizonTurns.Turn,
         bundle: PocketBundle,
         /** The voice's embedding, read per mini-chunk: [retaken] reads it again after a reload. */
-        voiceEmb: () -> FloatArray,
+        voiceEmb: () -> PocketVoice,
         miniChunks: List<String>,
         playbackRate: Float,
         pace: RequestPace,
@@ -1245,7 +1274,7 @@ open class PocketEngine(
      */
     private suspend fun generateChunkLatents(
         bundle: PocketBundle,
-        voiceEmb: FloatArray,
+        voiceEmb: PocketVoice,
         miniChunk: String,
         chunkIdx: Int,
         /** Time spent running the voice prompt (0 when cached). */
@@ -1483,10 +1512,17 @@ open class PocketEngine(
      * memory once made. These precomputed voices are the only ones there are
      * (#241): a voice with no latent can't be spoken.
      */
-    private fun embeddingForVoice(voiceName: String): FloatArray {
+    private fun embeddingForVoice(voiceName: String): PocketVoice {
         voiceEmbeddings[voiceName]?.let { return it }
         check(PocketVoiceLatents.has(engineDir, voiceName)) { "$engineName has no voice '$voiceName'" }
         val t0 = System.nanoTime()
+        val saved = PocketSavedVoice.fileFor(engineDir, voiceName)
+        if (saved.isFile) {
+            val voice = PocketVoice.Saved(PocketSavedVoice.read(saved))
+            Log.i(TAG, "voice $voiceName: saved, ${voice.voice.rows} rows, ${(System.nanoTime() - t0) / 1_000_000} ms")
+            voiceEmbeddings[voiceName] = voice
+            return voice
+        }
         val dim = bundle!!.conditioningDim
         val w = speakerProjection
             ?: PocketVoiceLatents.readProjection(File(engineDir, PocketVoiceLatents.PROJECTION), dim).also { speakerProjection = it }
@@ -1494,8 +1530,7 @@ open class PocketEngine(
         val embedding = PocketVoiceLatents.project(latent, w, dim)
         Log.i(TAG, "voice $voiceName: shared latent × speaker projection, ${embedding.size / dim} frames, " +
             "${(System.nanoTime() - t0) / 1_000_000} ms")
-        voiceEmbeddings[voiceName] = embedding
-        return embedding
+        return PocketVoice.Embedding(embedding).also { voiceEmbeddings[voiceName] = it }
     }
 
     // -- flow LM pipeline ----------------------------------------------------
@@ -1584,7 +1619,7 @@ open class PocketEngine(
      */
     private fun startArSession(
         bundle: PocketBundle,
-        voiceEmbedding: FloatArray,
+        voice: PocketVoice,
         tokens: IntArray,
         originalText: String,
         phases: MutableList<PhaseSpan>?,
@@ -1600,7 +1635,10 @@ open class PocketEngine(
         // The voice prompt's state is cached by embedding identity (#15 "C").
         // A symbolic cache axis (#15 "F") is sized for the voice prompt plus
         // the largest normal chunk, so one cached prompt serves every chunk.
-        val promptRows = voiceEmbedding.size / bundle.conditioningDim + if (bundle.insertBosBeforeVoice) 1 else 0
+        val promptRows = when (voice) {
+            is PocketVoice.Saved -> voice.voice.rows // BOS included
+            is PocketVoice.Embedding -> voice.data.size / bundle.conditioningDim + if (bundle.insertBosBeforeVoice) 1 else 0
+        }
         val sizingTokens = maxOf(tokens.size, bundle.maxTokenPerChunk)
         val cacheLen = flowCacheLenKnob ?: if (flowCacheDynamic) {
             PocketCacheShapes.flowLenFor(promptRows, sizingTokens, estimateMaxFrames(bundle, sizingTokens))
@@ -1609,9 +1647,11 @@ open class PocketEngine(
         }
         val manifest = cacheLen?.let { PocketCacheShapes.flowLm(bundle.flowLmStateManifest, it) } ?: bundle.flowLmStateManifest
         val cachedPrompt = voicePrompt
-            ?.takeIf { it.embedding === voiceEmbedding && it.cacheLen == cacheLen }?.frame
+            ?.takeIf { it.voice === voice && it.cacheLen == cacheLen }?.frame
         val carry = if (cachedPrompt != null) {
             PocketStateCarry(cachedPrompt.retain())
+        } else if (voice is PocketVoice.Saved) {
+            PocketStateCarry(PocketStateCarry.bindSlots(ort, bundle.flowLmStateManifest, voice.voice.states(bundle.flowLmStateManifest)))
         } else {
             val init = flowInitStates.getOrPut(cacheLen ?: 0) { PocketInitStates.shared.acquire(manifest) }
             PocketStateCarry(PocketStateCarry.bindSlots(ort, bundle.flowLmStateManifest, init))
@@ -1620,7 +1660,8 @@ open class PocketEngine(
             // PHASE 1: voice conditioning.
             // text_embeddings = bos_before_voice ++ voice_embedding, shape [1, V+1, conditioningDim]
             val phase1Start = System.currentTimeMillis()
-            if (cachedPrompt == null) {
+            if (cachedPrompt == null && voice is PocketVoice.Embedding) {
+                val voiceEmbedding = voice.data
                 val bos = bosBeforeVoice ?: error("bos_before_voice missing")
                 val voiceFrames = voiceEmbedding.size / bundle.conditioningDim
                 val totalFrames = voiceFrames + if (bundle.insertBosBeforeVoice) 1 else 0
@@ -1645,16 +1686,16 @@ open class PocketEngine(
                     captureConditioning = false,
                     abort = abort,
                 )
-                run {
-                    voicePrompt?.frame?.release()
-                    voicePrompt = VoicePrompt(voiceEmbedding, cacheLen, carry.snapshot())
-                }
+            }
+            if (cachedPrompt == null) {
+                voicePrompt?.frame?.release()
+                voicePrompt = VoicePrompt(voice, cacheLen, carry.snapshot())
             }
             phases?.add(
                 PhaseSpan(
                     "flow-lm phase 1 (voice cond)",
                     System.currentTimeMillis() - phase1Start,
-                    detail = if (cachedPrompt != null) "cached" else null,
+                    detail = if (cachedPrompt != null) "cached" else if (voice is PocketVoice.Saved) "saved" else null,
                 ),
             )
 
@@ -1895,7 +1936,8 @@ open class PocketEngine(
         scratch.cFloatBuf.put(conditioning)
         scratch.cFloatBuf.rewind()
         val cTensor = OnnxTensor.createTensor(
-            ort, scratch.cFloatBuf, longArrayOf(1, conditioning.size.toLong()),
+            ort, scratch.cFloatBuf,
+            if (flowCondBatched) longArrayOf(1, conditioning.size.toLong()) else longArrayOf(conditioning.size.toLong()),
         )
 
         try {
@@ -1964,12 +2006,29 @@ open class PocketEngine(
 
     // -- mimi decoder --------------------------------------------------------
 
+    /** Decode a slice, [decodeRun] frames at a time. */
+    private suspend fun decodeMimiChunk(
+        bundle: PocketBundle,
+        latents: FloatArray,
+        numFrames: Int,
+        carry: PocketStateCarry,
+        times: PocketTimes?,
+    ): FloatArray {
+        if (numFrames <= decodeRun) return decodeMimiRun(bundle, latents, numFrames, carry, times)
+        val pcm = FloatArray(numFrames * bundle.samplesPerFrame)
+        for (range in PocketMimiBatch.batches(numFrames, decodeRun)) {
+            val part = latents.copyOfRange(range.first * bundle.latentDim, (range.last + 1) * bundle.latentDim)
+            decodeMimiRun(bundle, part, range.last - range.first + 1, carry, times).copyInto(pcm, range.first * bundle.samplesPerFrame)
+        }
+        return pcm
+    }
+
     /**
      * Decode [numFrames] latent frames through mimi_decoder, advancing
      * [carry] (zero-copy, #15 "A": the run's state outputs become the next
      * run's inputs).
      */
-    private suspend fun decodeMimiChunk(
+    private suspend fun decodeMimiRun(
         bundle: PocketBundle,
         latents: FloatArray,
         numFrames: Int,
@@ -2030,10 +2089,10 @@ open class PocketEngine(
         val carry = PocketStateCarry(PocketStateCarry.bindSlots(env ?: error("ORT env missing"), bundle.mimiStateManifest, mimiState))
         try {
             // #15 "D": consecutive exact batches, nothing decoded twice.
-            for (range in PocketMimiBatch.batches(numFrames, decodeBatch)) {
+            for (range in PocketMimiBatch.batches(numFrames, decodeRun)) {
                 val n = range.last - range.first + 1
                 val part = latents.copyOfRange(range.first * dim, (range.last + 1) * dim)
-                val out = decodeMimiChunk(bundle, part, n, carry, times = null)
+                val out = decodeMimiRun(bundle, part, n, carry, times = null)
                 System.arraycopy(out, 0, pcm, range.first * spf, out.size)
             }
         } finally {
@@ -2276,6 +2335,10 @@ open class PocketEngine(
          * disable the clamp without removing the code path.
          */
         private const val NOISE_CLAMP_ABS = 3.0f
+
+        /** flow_lm_main's cache as schema 2 exports declare it, and as the engine runs it ([PocketCachePatch]). */
+        private const val EXPORTED_CACHE_ROWS = 1000
+        private const val FLOW_CACHE_ROWS = 512
 
         const val STREAM_INLINE = "inline"
         const val STREAM_OVERLAP = "overlap"
