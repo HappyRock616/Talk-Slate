@@ -1,5 +1,175 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Talk Slate</string>
-    <string name="share_to_marmalade_tts">Speak with Marmalade</string>
+    <string name="sample_text">Hello. This is Talk Slate, speaking on your phone.</string>
+
+    <!-- Tabs -->
+    <string name="tab_speak">Speak</string>
+    <string name="tab_voices">Voices</string>
+    <string name="tab_reader">Reader</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Everywhere -->
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="clear">Clear</string>
+    <string name="more">More</string>
+    <string name="name">Name</string>
+    <string name="no">No</string>
+    <string name="off">Off</string>
+    <string name="paste">Paste</string>
+    <string name="pause">Pause</string>
+    <string name="play">Play</string>
+    <string name="preview">Preview</string>
+    <string name="remove">Remove</string>
+    <string name="resume">Resume</string>
+    <string name="save">Save</string>
+    <string name="search">Search</string>
+    <string name="speed">Speed</string>
+    <string name="stop">Stop</string>
+    <string name="yes">Yes</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+
+    <!-- Notifications -->
+    <string name="reading_channel">Reading aloud</string>
+    <string name="state_speaking">Speaking</string>
+    <string name="state_speaking_text">Speaking: %1$s</string>
+    <string name="paused">Paused</string>
+    <string name="preparing">Preparing</string>
+    <string name="keep_ready_channel">Keep ready</string>
+    <string name="keep_ready_always">Ready to speak</string>
+    <string name="keep_ready_minutes">Ready to speak for 10 minutes</string>
+
+    <!-- Speak -->
+    <string name="speak">Speak</string>
+    <string name="speak_hint">Type or paste text</string>
+    <string name="error_call">Stopped for a call</string>
+    <string name="error_no_voice">This voice is not on the phone</string>
+    <string name="error_speaking">Could not speak this text</string>
+
+    <!-- Reader -->
+    <string name="web_page">Web page</string>
+    <string name="read">Read</string>
+    <string name="text_size">Text size</string>
+    <string name="reader_no_link">That is not a web address</string>
+    <string name="reader_network">Could not reach the page</string>
+    <string name="reader_refused">The site did not let the page be read</string>
+    <string name="reader_not_a_page">That is not a web page</string>
+    <string name="reader_no_text">No text found on this page</string>
+    <string name="reader_not_public">Only public web pages can be opened</string>
+
+    <!-- Voices -->
+    <string name="make_voice">Make a voice</string>
+    <string name="apps">Apps</string>
+    <string name="other_apps">Other apps</string>
+    <string name="add_app">Add app</string>
+    <string name="remove_app">Remove app</string>
+    <string name="on_this_phone">On this phone</string>
+    <string name="more_voices">More voices</string>
+    <string name="made_here">Made on this phone</string>
+    <string name="play_voice">Play %1$s</string>
+    <string name="stop_voice">Stop %1$s</string>
+    <string name="download_voice">Download %1$s</string>
+    <string name="voice_options">Options</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="remove_voice">Remove %1$s?</string>
+
+    <!-- Voice options -->
+    <string name="options_sample">Here is how I sound. Chapter one. It was a bright, cold morning, and the whole town was still asleep.</string>
+    <string name="pause_between">Pause between sentences</string>
+    <string name="pauses_natural">Natural</string>
+    <string name="pauses_short">Short</string>
+    <string name="pauses_medium">Medium</string>
+    <string name="pauses_long">Long</string>
+    <string name="effect">Effect</string>
+    <string name="effect_none">None</string>
+    <string name="effect_audiobook">Audiobook</string>
+    <string name="effect_podcast">Podcast</string>
+    <string name="effect_broadcaster">Broadcaster</string>
+    <string name="effect_deep">Deep</string>
+    <string name="effect_cave">Cave</string>
+    <string name="effect_telephone">Telephone</string>
+    <string name="effect_vintage_radio">Vintage radio</string>
+    <string name="effect_trailer">Trailer</string>
+    <string name="effect_megaphone">Megaphone</string>
+    <string name="effect_underwater">Underwater</string>
+    <string name="effect_intercom">Intercom</string>
+    <string name="effect_stadium">Stadium</string>
+    <string name="effect_walkie_talkie">Walkie-talkie</string>
+    <string name="effect_ethereal">Ethereal</string>
+    <string name="effect_ai">AI</string>
+    <string name="effect_cyborg">Cyborg</string>
+    <string name="effect_eight_bit">8-bit</string>
+    <string name="effect_glitch">Glitch</string>
+    <string name="effect_chipmunk">Chipmunk</string>
+    <string name="effect_dragon">Dragon</string>
+
+    <!-- Make a voice -->
+    <string name="record">Record</string>
+    <string name="stop_recording">Stop recording</string>
+    <string name="import_audio">Import</string>
+    <string name="permission">This is my voice, or I have the speaker’s explicit permission.</string>
+    <string name="read_aloud">Read this aloud</string>
+    <string name="read_aloud_text">I’d like to try something new today. The weather is lovely, so maybe we could walk by the river, grab a coffee, and talk about our plans for the summer.</string>
+    <string name="seconds_range">5–15 s</string>
+    <string name="part_to_use">Part to use</string>
+    <string name="my_voice">My voice</string>
+    <string name="audio_file">Audio file</string>
+    <string name="choose_file">Choose</string>
+    <string name="change">Change</string>
+    <string name="making_voice">Making the voice</string>
+    <string name="making_download">Downloading the voice maker · %1$s</string>
+    <string name="making_needs">The first voice needs a %1$s download</string>
+    <string name="making_microphone">The microphone is not available</string>
+    <string name="making_file">Could not read that file</string>
+    <string name="making_short">At least 5 seconds are needed</string>
+    <string name="making_failed">Could not make a voice from this. Try another part.</string>
+
+    <!-- Settings -->
+    <string name="appearance">Appearance</string>
+    <string name="dark">Dark</string>
+    <string name="light">Light</string>
+    <string name="system">System</string>
+    <string name="speech_engine">Speech engine</string>
+    <string name="default_engine">Default on this phone</string>
+    <string name="keep_ready">Keep ready</string>
+    <string name="ten_minutes">10 min</string>
+    <string name="always">Always</string>
+    <string name="clean_up">Text clean-up</string>
+    <string name="clean_numbers">Say numbers and units naturally</string>
+    <string name="clean_links">Shorten links and addresses</string>
+    <string name="clean_symbols">Skip symbols and formatting</string>
+    <string name="clean_emoji">Skip emoji</string>
+    <string name="model_storage">Model and storage</string>
+    <string name="no_model">No model</string>
+    <string name="update_model">Update</string>
+    <string name="model_link">Hugging Face link</string>
+    <string name="look">Find</string>
+    <string name="from_file">From file</string>
+    <string name="in_use">In use</string>
+    <string name="model_before">Used before</string>
+    <string name="go_back">Go back</string>
+    <string name="download_size">Download · %1$s</string>
+    <string name="downloading">Downloading</string>
+    <string name="downloading_of">Downloading · %1$s of %2$s</string>
+    <string name="unpacking">Unpacking</string>
+    <string name="trying_model">Checking that it speaks</string>
+    <string name="about">About</string>
+    <string name="privacy">Privacy</string>
+    <string name="credits">Credits</string>
+    <string name="licenses">Licenses</string>
+    <string name="problem_network">Could not download. Check the connection.</string>
+    <string name="problem_space">Not enough free space</string>
+    <string name="problem_no_model">No speech model found there</string>
+    <string name="problem_no_voice">There is no such voice for this model</string>
+    <string name="problem_silent">It did not speak properly, so nothing was changed</string>
+    <string name="problem_damaged">That did not work, so nothing was changed</string>
+
+    <!-- First start -->
+    <string name="setup_model">Speech model</string>
+    <string name="setup_choose">Set as the phone’s speech engine</string>
+    <string name="setup_open">Open settings</string>
+    <string name="setup_start">Start</string>
+    <string name="setup_later">Later</string>
 </resources>

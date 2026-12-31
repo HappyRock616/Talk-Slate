@@ -1,67 +1,29 @@
-# Every permission, auto-start component and application hook the app's
-# merged manifests may declare (#127, #149). check<Variant>ManifestAllowlist
-# (app/build.gradle.kts) fails the variant's APK, AAB, install and unit tests
-# on any entry this list doesn't name, and on any line here the manifest no
-# longer has.
-#
-# Before adding a line, find out which library brought the entry (the
-# manifest-merger report in app/build/outputs/logs/) and what it does. No
-# telemetry, analytics or ads, ever (PRIVACY.md). ONNX Runtime 1.29+'s
-# ai.onnxruntime.TelemetryInitializer provider is the case this list exists
-# for (#126); it also brings ACCESS_NETWORK_STATE, which since #270 we declare
-# ourselves for Wi-Fi-only updates, so the provider is what the guard catches.
-#
-# <kind> <name> [selector ...]
-#   kind      uses-permission (uses-permission-sdk-23 too), permission,
-#             provider, receiver, service, instrumentation, startup (an
-#             androidx.startup initializer: meta-data with
-#             android:value="androidx.startup"), and <application>'s
-#             attributes: application (its android:name),
-#             appComponentFactory, backupAgent, zygotePreloadName,
-#             networkSecurityConfig, allowBackup, fullBackupContent,
-#             dataExtractionRules, usesCleartextTraffic
-#   name      android:name (or the attribute's value); a permission named
-#             after the app is written ${applicationId}.NAME, since .debug
-#             and .rc builds differ
-#   selector  limits the line to a build type, flavor or variant name
-#             (debug, play, fdroidRelease ...); none means every variant
+# Everything the app's merged manifest may declare: <tag> <name>, with "debug"
+# after what only debug builds have. The build fails on anything else, so a
+# library can't bring in a permission or start itself unnoticed (ONNX Runtime
+# 1.29 and later come with ai.onnxruntime.TelemetryInitializer, for one).
 
-# The application and the hooks on <application>
-application app.marmalade.tts.MarmaladeTtsApplication       # ours: Hilt's entry point
-appComponentFactory androidx.core.app.CoreComponentFactory  # androidx.core: creates the components, nothing else
-allowBackup false                                           # no backup at all (main AndroidManifest.xml)
-dataExtractionRules @xml/data_extraction_rules              # Android 12+: no cloud backup; a device transfer leaves the API keys behind
-usesCleartextTraffic false                                  # no plain HTTP; a library asking for it fails the merge
+uses-permission android.permission.INTERNET
+uses-permission android.permission.RECORD_AUDIO
+uses-permission android.permission.FOREGROUND_SERVICE
+uses-permission android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK
+uses-permission android.permission.FOREGROUND_SERVICE_SPECIAL_USE
+uses-permission android.permission.WAKE_LOCK
+# androidx.core: keeps its own receivers private
+permission ${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+uses-permission ${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
 
-# Permissions
-uses-permission android.permission.INTERNET                               # downloads, cloud voices, shared links (AndroidManifest.xml says which)
-uses-permission android.permission.ACCESS_NETWORK_STATE                   # ours (#270): Wi-Fi vs mobile data for opted-in automatic updates; ORT's telemetry provider stays banned
-uses-permission android.permission.FOREGROUND_SERVICE                     # reading aloud in the background
-uses-permission android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK      # MarmaladeSynthService
-uses-permission android.permission.FOREGROUND_SERVICE_SPECIAL_USE         # MarmaladeKeepaliveService; the debug bench services
-uses-permission android.permission.WAKE_LOCK                              # playback with the screen off
-uses-permission android.permission.POST_NOTIFICATIONS                     # the playback notification
-uses-permission android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS   # the "Allow background activity" prompt
-permission ${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION       # androidx.core: guards its non-exported dynamic receivers
-uses-permission ${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION  # the same
+activity app.talkslate.tts.MainActivity
+activity app.talkslate.tts.service.CheckVoiceDataActivity
+activity app.talkslate.tts.service.GetSampleTextActivity
+service app.talkslate.tts.service.TalkSlateTtsService
+service app.talkslate.tts.service.PlaybackService
+service app.talkslate.tts.service.KeepReadyService
+activity app.talkslate.tts.devbench.OverLockActivity debug
+service app.talkslate.tts.devbench.EngineBenchService debug
+service app.talkslate.tts.devbench.OtherEngineBenchService debug
 
-# Services
-service app.marmalade.tts.service.MarmaladeTtsService        # the system TTS engine other apps bind
-service app.marmalade.tts.service.MarmaladeSynthService      # the Narrator's foreground host (all in-app playback)
-service app.marmalade.tts.service.MarmaladeKeepaliveService  # keeps the engine loaded (opt-in, Settings)
-service androidx.room.MultiInstanceInvalidationService       # Room, not exported
-service app.marmalade.tts.devbench.EngineBenchService  debug # adb-only bench (src/debug), DUMP-guarded
-service app.marmalade.tts.devbench.OnnxBenchService    debug # the same
-service app.marmalade.tts.devbench.OtherEngineBenchService debug # the same
-service app.marmalade.tts.devbench.DevStateService     debug # the same
-service app.marmalade.tts.devbench.VoiceSampleService  debug # the same
-
-# Providers, receivers and androidx.startup initializers
-receiver app.marmalade.tts.service.PackageReplacedReceiver   # after an update with no voice left, the one first-voice notification (#235); no network
-receiver app.marmalade.tts.service.DownloadHintReceiver   # not exported; the download hint's "Don't remind me for <language>" button stores that language in the settings (#334); no network
-receiver app.marmalade.tts.service.UpgradeReminderReceiver   # not exported; the upgrade notice's 12-hour reminder alarm posts the notice again until the upgrade is set up (#342); no network
-provider androidx.startup.InitializationProvider              # runs the three initializers below
-startup androidx.emoji2.text.EmojiCompatInitializer           # emoji2's default font setup
-startup androidx.lifecycle.ProcessLifecycleInitializer        # ProcessLifecycleOwner
-startup androidx.profileinstaller.ProfileInstallerInitializer # writes the baseline profile on the device
-receiver androidx.profileinstaller.ProfileInstallReceiver     # profileinstaller's adb commands, DUMP-guarded
+# androidx.profileinstaller, with Compose: compiles the screens ahead of time
+# for a quicker start. It answers adb only.
+provider androidx.startup.InitializationProvider
+receiver androidx.profileinstaller.ProfileInstallReceiver

@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- The notification channel of service/FirstVoiceNotification.kt and service/SpeechNotices.kt. -->
-    <string name="first_voice_channel">Voice setup</string>
-</resources>

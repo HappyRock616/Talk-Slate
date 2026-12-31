@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="download_hint_title">Sembra che tu stia leggendo in %1$s</string>
-    <string name="download_hint_text">Tocca per scaricare: %1$s (%2$s).</string>
-    <string name="download_hint_mute">Non ricordarmelo più (%1$s)</string>
-</resources>

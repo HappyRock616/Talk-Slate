@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="whats_new_got_it">Entendido</string>
-
-    <!-- Settings → About row that reopens it. -->
-    <string name="settings_whats_new">Novedades</string>
-    <string name="settings_whats_new_desc">Mira qué ha cambiado en esta versión.</string>
-</resources>

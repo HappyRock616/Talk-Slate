@@ -1,8 +1,20 @@
-Marmalade TTS
-Copyright (c) 2026 Maxwell Warren
+Talk Slate
+Copyright (c) 2026 the Talk Slate authors
 
-This product is licensed under the Apache License, Version 2.0 (see
-LICENSE). Third-party components and their notices are listed in
-NOTICE.md and the LICENSES/ folder.
+Talk Slate is a modified version of Marmalade TTS
+(https://github.com/maxwhipw/marmalade-tts-android), whose notice is:
 
-Apache-2.0 grants no rights to the project's name or logo (section 6).
+    Marmalade TTS
+    Copyright (c) 2026 Maxwell Warren
+
+    This product is licensed under the Apache License, Version 2.0 (see
+    LICENSE). Third-party components and their notices are listed in
+    NOTICE.md and the LICENSES/ folder.
+
+    Apache-2.0 grants no rights to the project's name or logo (section 6).
+
+Talk Slate is under the same Apache License, Version 2.0. It is a separate
+project: Marmalade TTS and its author do not support or endorse it. What was
+changed is described in CREDITS.md; every change is in the history of this
+repository. Third-party components are listed there too, with their license
+texts in LICENSES/.

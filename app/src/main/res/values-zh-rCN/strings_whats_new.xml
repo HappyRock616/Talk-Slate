@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="whats_new_got_it">知道了</string>
-
-    <!-- Settings → About row that reopens it. -->
-    <string name="settings_whats_new">新功能</string>
-    <string name="settings_whats_new_desc">查看此版本的更新内容。</string>
-</resources>

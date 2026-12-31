@@ -18,5 +18,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MarmaladeTTS"
+rootProject.name = "TalkSlate"
 include(":app")

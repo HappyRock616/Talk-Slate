@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="whats_new_got_it">OK</string>
-
-    <!-- Settings → About row that reopens it. -->
-    <string name="settings_whats_new">新機能</string>
-    <string name="settings_whats_new_desc">このバージョンの変更点を表示します。</string>
-</resources>
