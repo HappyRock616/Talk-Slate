@@ -9,8 +9,8 @@ plugins {
 }
 
 // Release signing reads an untracked keystore.properties next to
-// settings.gradle.kts. Without it the release build is signed with the debug
-// key, which is enough for private testing.
+// settings.gradle.kts. Without it the release build stays unsigned and can't be
+// installed; it is never signed with the debug key.
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.isFile) f.inputStream().use { load(it) }
@@ -63,7 +63,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             vcsInfo { include = false }
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
