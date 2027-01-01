@@ -40,5 +40,5 @@ connected phone, and `tools/watermark` checks a recording for the watermark.
 
 ## License
 
-Apache 2.0. A fork of Marmalade TTS; see [NOTICE](NOTICE) and [CREDITS](CREDITS.md).
+[GNU AGPL 3.0](LICENSE). A fork of Marmalade TTS, whose parts stay under Apache 2.0; see [NOTICE](NOTICE) and [CREDITS](CREDITS.md).
 The speech model and the voices have licenses of their own, listed there.

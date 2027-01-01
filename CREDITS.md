@@ -1,5 +1,7 @@
 # Credits
 
+Talk Slate is free software under the GNU Affero General Public License 3.0, without any warranty. Source code: https://github.com/HappyRock616/Talk-Slate
+
 Talk Slate is built on Marmalade TTS by Maxwell Warren (Apache 2.0, https://github.com/maxwhipw/marmalade-tts-android): the engine that runs Pocket TTS, the player, text clean-up, effects and Reader began there. Removed: cloud speech, the other engines and languages, and everything around them. New: the screens, voice making, model updates, and how voices belong to apps.
 
 ## Speech

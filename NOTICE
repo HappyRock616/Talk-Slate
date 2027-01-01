@@ -1,6 +1,14 @@
 Talk Slate
 Copyright (c) 2026 the Talk Slate authors
 
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License, version 3, as published by
+the Free Software Foundation. It comes WITHOUT ANY WARRANTY; without even the
+implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
+LICENSE for the full text.
+
+Source code: https://github.com/HappyRock616/Talk-Slate
+
 Talk Slate is a modified version of Marmalade TTS
 (https://github.com/maxwhipw/marmalade-tts-android), whose notice is:
 
@@ -13,8 +21,9 @@ Talk Slate is a modified version of Marmalade TTS
 
     Apache-2.0 grants no rights to the project's name or logo (section 6).
 
-Talk Slate is under the same Apache License, Version 2.0. It is a separate
-project: Marmalade TTS and its author do not support or endorse it. What was
-changed is described in CREDITS.md; every change is in the history of this
-repository. Third-party components are listed there too, with their license
-texts in LICENSES/.
+The parts that come from Marmalade TTS stay available under the Apache License,
+Version 2.0 (LICENSES/Apache-2.0.txt). Talk Slate is a separate project:
+Marmalade TTS and its author do not support or endorse it. What was changed is
+described in CREDITS.md; every change is in the history of this repository.
+Third-party components are listed there too, with their license texts in
+LICENSES/.
