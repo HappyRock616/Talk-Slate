@@ -37,8 +37,8 @@ android {
         applicationId = "app.talkslate.tts"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
         // One architecture: every phone fast enough for the model has it.
         ndk { abiFilters += "arm64-v8a" }
     }
