@@ -5,7 +5,7 @@ Reproduces app/src/main/assets/watermark/audioseal-gen16.onnx (#163):
   - downloads the base checkpoints from Hugging Face facebook/audioseal at the
     pinned revision and checks their SHA-256 (data-curator's conditions);
   - wraps the generator as 16 kHz audio in -> 16 kHz watermark out, with the
-    fixed 16-bit message baked in (MESSAGE below: "Marmalade TTS", never a
+    fixed 16-bit message baked in (MESSAGE below: "ts", Talk Slate, never a
     per-device or per-user ID). The app resamples to and from 16 kHz itself
     (audio/watermark/SincResampler.kt), so one model serves every engine rate;
   - stores the weights as fp16 with a Cast to fp32 in front of each (compute
@@ -38,9 +38,9 @@ FILES = {
     "generator_base.pth": "7a845b5fbe9364a63a3909d8ab3fe064d13a76ae4c2e983573e08c69b7b51748",
     "detector_base.pth": "8a78e8a83584113523e161fc599fcab10fd0e94c04d2eb9d2fa1e9ec91ab69d9",
 }
-# 0x4D54, "MT" for Marmalade TTS, most significant bit first. Constant for
+# 0x7473, "ts" for Talk Slate, most significant bit first. Constant for
 # every install and every version.
-MESSAGE = [int(b) for b in format(0x4D54, "016b")]
+MESSAGE = [int(b) for b in format(0x7473, "016b")]
 
 
 def fetch(ckpt_dir):
@@ -49,7 +49,7 @@ def fetch(ckpt_dir):
         path = os.path.join(ckpt_dir, name)
         if not os.path.exists(path):
             url = f"https://huggingface.co/facebook/audioseal/resolve/{REVISION}/{name}"
-            subprocess.run(["curl", "-sSfL", "-A", "marmalade-research-bot", "-o", path, url], check=True)
+            subprocess.run(["curl", "-sSfL", "-A", "watermark-check", "-o", path, url], check=True)
         got = hashlib.sha256(open(path, "rb").read()).hexdigest()
         if got != sha:
             sys.exit(f"{name}: SHA-256 {got} != pinned {sha}")

@@ -1,86 +1,88 @@
-# AudioSeal watermark: model export and checks (#163)
+# AudioSeal watermark: Talk Slate's mark and how to check it
 
 `app/src/main/assets/watermark/audioseal-gen16.onnx` is AudioSeal's base
-generator (Meta, MIT; NOTICE.md), exported here from the official checkpoint.
-The app adds its mark to all on-device speech (`audio/watermark/` in the app,
-REPO-MAP "Watermark").
+generator (Meta, MIT): 16 kHz audio in, the 16 kHz watermark out. The app adds
+it to everything it speaks (`audio/watermark/` in the app), with the fixed
+16-bit message **0x7473** ("ts", Talk Slate). It is the same on every phone and
+in every version, never a device or user ID.
 
-- `export_audioseal.py` downloads `generator_base.pth` and `detector_base.pth`
-  from Hugging Face `facebook/audioseal` at the pinned revision, checks their
-  SHA-256 (`SHA256SUMS`), and exports:
-  - `audioseal-gen16.onnx` (shipped): 16 kHz audio in, the 16 kHz watermark
-    out, the fixed 16-bit message 0x4D54 ("MT", Marmalade TTS) built in. With
-    `--fp16` the weights are stored as fp16 behind a Cast to fp32 (30 MB
-    instead of 60 MB; compute stays fp32; the mark differs from the fp32
-    export by at most 4e-5, below 16-bit PCM's step);
-  - `audioseal-gen16-fp32.onnx`, `audioseal-det16.onnx` (detector, for checks
-    only; not in the app).
-  The export is not bit-reproducible: on #204's rerun (on the build machine,
-  `requirements.txt`, the checked inputs) all three outputs came out with
-  SHA-256s other than `SHA256SUMS`'s. The shipped generator still matches
-  its line there (#163's export, its stack traces later removed by
-  `strip_traces.py`, below), and the fresh detector worked (0.04 of frames flagged on
-  unmarked speech, 1.0 on the app's marked speech), so use a rerun for
-  checks, not to replace the shipped file.
-- `strip_traces.py` drops the stack traces torch's exporter records on each
-  node (`pkg.torch.onnx.stack_trace`, with the exporting machine's file
-  paths); `export_audioseal.py` runs it on every export. #262 ran it on the
-  shipped generator: same graph and weights, and ONNX Runtime 1.26.0's
-  outputs bit-identical to the unstripped file's on six fixed inputs, with
-  graph optimization off and fully on.
-- `simulate.py` models the app's marking (the same resampler, 20 ms grid and
-  0.1 s context as `WatermarkWindows`) on speech clips and runs the detector
-  after MP3, Opus and a simulated phone call.
-- `check.py` checks any audio file for Marmalade's mark with Meta's official
-  detector (below, "Checking a file"); `check_eval.py` measures it.
-
-Use a throwaway venv from `requirements.txt` (CPU only), e.g.:
+The export came from Marmalade TTS, whose message is 0x4D54. Talk Slate's is
+put in with `set_message.py`, which works out the message's constant from
+Meta's checkpoint and replaces those 256 bytes; the rest of the file is
+untouched. To build the file again:
 
 ```bash
-uv venv -p 3.11.15 .venv
-uv pip install --python .venv --index-strategy unsafe-best-match \
-  --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
-.venv/bin/python export_audioseal.py --out out --fp16
-.venv/bin/python simulate.py out/audioseal-gen16.onnx out/audioseal-det16.onnx clip.wav
+python set_message.py generator_base.pth marmalade-gen16.onnx audioseal-gen16.onnx --old 0x4D54 --new 0x7473
 ```
 
-The detector reports, per 16 kHz sample, the probability that the mark is
-there. Judge presence by the share of frames above 0.5, never by the decoded
-bits: unmarked audio decodes random bits. A public detector means anyone can
-check the mark, and a motivated person can strip or forge it: it is a
-good-faith label, not proof.
+- `check.py` checks any audio file for Talk Slate's mark with Meta's official
+  detector; `check_eval.py` measures it.
+- `set_message.py` changes the message in an exported generator.
+- `export_audioseal.py` exports the generator and the detector from Meta's
+  checkpoints (pinned revision, SHA-256 in `SHA256SUMS`). The export is not
+  bit-reproducible: use a rerun for checks, not to replace the shipped file.
+- `strip_traces.py` drops the exporter's stack traces, which hold file paths.
+- `simulate.py` models the app's marking on speech clips and runs the detector
+  after MP3, Opus and a simulated phone call.
 
-## Checking a file (`check.py`, #211)
+`export_audioseal.py` and `simulate.py` need `requirements.txt`, the others
+`requirements-check.txt`, in a virtual environment of their own.
 
-`check.py` answers "is this audio from Marmalade?" for any file. It runs
+The detector gives, per sample, the probability that a mark is there. Judge
+presence by the share of frames above 0.5, never by the decoded bits alone:
+unmarked audio decodes random bits. A public detector means anyone can check
+the mark, and a motivated person can strip or forge it: it is a good-faith
+label, not proof.
+
+## Measured with Talk Slate's message
+
+2027-01-01, 12 clips of Pocket TTS speech (three voices), marked the way the
+app's two paths do it, read with `check.py`:
+
+| audio | runs | least share marked | message read | least certainty |
+|---|---|---|---|---|
+| as it is | 24 | 0.98 | 0x7473 on all | 0.89 |
+| after MP3 64k | 24 | 0.97 | 0x7473 on all | 0.80 |
+| after Opus 24k | 24 | 0.95 | 0x7473 on all | 0.62 |
+| after a phone call (300-3400 Hz, 8 kHz G.711) | 24 | 0.99 | 0x7473 on all | 0.81 |
+| the app on a Pixel 5, through Android's speech engine | 5 | 0.99 | 0x7473 on all | 0.91 |
+
+The mark is as quiet as Marmalade's: 29.5 dB below the speech on average (29.4
+with its message), at most 0.1 dB louder on any clip. Unmarked clips were
+never flagged, and Marmalade's own recordings read as 0x4D54, "not Talk
+Slate's".
+
+## Checking a file (`check.py`)
+
+`check.py` answers "is this audio from Talk Slate?" for any file. It runs
 Meta's official AudioSeal detector (`detector_base.pth`, the pinned revision
 above, SHA-256 checked before it is loaded, downloaded once into
-`~/.cache/marmalade-watermark/`) and prints, per file, the share of the audio
+`~/.cache/talkslate-watermark/`) and prints, per file, the share of the audio
 where it finds a watermark, the decoded 16-bit message and how many bits
-match Marmalade's 0x4D54, and a verdict:
+match Talk Slate's 0x7473, and a verdict:
 
-- **Marmalade watermark found**: at least 0.25 of the audio marked and at
+- **Talk Slate watermark found**: at least 0.25 of the audio marked and at
   least 14 of 16 bits match (exit status 0);
-- **an AudioSeal watermark, but not Marmalade's**: marked, and the message
+- **an AudioSeal watermark, but not Talk Slate's**: marked, and the message
   reads clearly as another one (exit 1);
 - **an AudioSeal watermark, but its message can't be read**: marked, but
   fewer than 14 bits match and the detector isn't sure of them, so it can't
   say whose it is (exit 1);
 - **no watermark found** (exit 1). When less than 0.25 is marked but a second
-  or more of it still decodes Marmalade's message, a note says part of the
-  audio may be Marmalade's: a marked clip inside longer audio.
+  or more of it still decodes Talk Slate's message, a note says part of the
+  audio may be Talk Slate's: a marked clip inside longer audio.
 
 An unreadable file exits 2. WAV, FLAC, Ogg Vorbis/Opus and MP3 are read
 directly, anything else through ffmpeg if it is installed. The detector isn't
-keyed to Marmalade: it finds any AudioSeal mark, and only the message says
+keyed to Talk Slate: it finds any AudioSeal mark, and only the message says
 whose it is.
 
-**Where it starts reading (#460).** The app adds the mark in 20 ms steps from
+**Where it starts reading.** The app adds the mark in 20 ms steps from
 the first sample. The detector can only read the message when it starts within
 about a quarter of a millisecond of one of those steps; from anywhere else it
 mostly still sees the mark but decodes a scrambled message. So audio with its
 start cut off, or with a jump in it (a reader skip, an edit), used to come out
-"not Marmalade's". `check.py` now reads the audio in 4 s stretches and finds
+"not Talk Slate's". `check.py` now reads the audio in 4 s stretches and finds
 each one's start for itself:
 
 1. It tries the start the stretch before was read at (for the first, the
@@ -96,8 +98,8 @@ readings, 5 in the final comparison) and taking the mean logit of its 4 least su
 right start those readings agree and all 16 bits are about equally sure;
 around a wrong one single readings can look sure too, but they change from
 start to start and average out. The start is **never chosen by how well the
-bits match 0x4D54**: with hundreds of starts to try, that would find
-Marmalade's message in someone else's audio by luck.
+bits match 0x7473**: with hundreds of starts to try, that would find
+Talk Slate's message in someone else's audio by luck.
 
 Audio with its start intact usually needs no search. A search takes 5–10
 seconds per stretch. After three stretches with a mark but no readable
@@ -118,7 +120,12 @@ The extra index gives Linux torch's CPU-only build; on macOS and Windows,
 PyPI's torch is already CPU-only (on Windows use `wm-check\Scripts\python`).
 `--model <path>` uses a copy of `detector_base.pth` you already have.
 
-### Thresholds, measured
+### Thresholds, as Marmalade TTS measured them
+
+The detector, the thresholds and the generator's weights are Marmalade's, and
+so are these numbers: its own recordings, with its message 0x4D54. Issue
+numbers are its own too.
+
 
 `check_eval.py` runs the same `Checker` over known audio. This is #460's run
 (on the build machine, `requirements-check.txt`, Python 3.14, 2026-12-22):

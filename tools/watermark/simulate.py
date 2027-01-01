@@ -6,7 +6,7 @@ window sizes of the app's two paths (system TTS: whole engine slices up to
 1 s; the Narrator's writer: 0.25-0.5 s, or less when it runs out of audio).
 Marks speech clips, then runs the AudioSeal detector after codecs (ffmpeg)
 and reports, per attack, the share of frames detected and how many of the
-16 message bits match 0x4D54; also SNR and PESQ against the clip.
+16 message bits match 0x7473; also SNR and PESQ against the clip.
 
   python simulate.py <gen16.onnx> <det16.onnx> <clip.wav>...
 """
@@ -130,7 +130,7 @@ ATTACKS = {
     "opus_12k": lambda x, sr: ff(x, sr, ("ogg", ["-c:a", "libopus", "-b:a", "12k"])),
     "phone": lambda x, sr: ff(x, sr, ("wav", ["-af", "highpass=f=300,lowpass=f=3400", "-ar", "8000", "-c:a", "pcm_mulaw"])),
 }
-MSG = np.array([int(b) for b in format(0x4D54, "016b")])
+MSG = np.array([int(b) for b in format(0x7473, "016b")])
 
 
 class Detector:

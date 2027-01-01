@@ -6,7 +6,7 @@ Runs check.py's Checker (same detector, resampler and decoding) on:
   marked     the app's own audio (its voice samples, or WAVs recorded from it);
   unmarked   human speech never marked;
   other      unmarked clips marked here with AudioSeal's base generator and a
-             random 16-bit message other than 0x4D54 (another AudioSeal user);
+             random 16-bit message other than 0x7473 (another AudioSeal user);
   other_cut  the same with 0.5-19.5 ms cut off the start (#460);
   splice     one marked sample between two unmarked clips;
   trimmed    marked samples with 0.5-19.5 ms cut off the start (#460);
@@ -68,7 +68,7 @@ def generator():
     path = os.path.join(check.cache_dir(), GENERATOR)
     if not os.path.exists(path):
         url = f"https://huggingface.co/facebook/audioseal/resolve/{check.REVISION}/{GENERATOR}"
-        subprocess.run(["curl", "-sSfL", "-A", "marmalade-research-bot", "-o", path, url], check=True)
+        subprocess.run(["curl", "-sSfL", "-A", "watermark-check", "-o", path, url], check=True)
     assert check.sha256(path) == GENERATOR_SHA256, path
     return AudioSeal.load_generator(path, nbits=16).eval()
 
@@ -127,14 +127,14 @@ def main():
     for p in rng.choice(unmarked, size=min(args.other, len(unmarked)), replace=False):
         while True:
             value = int(rng.integers(0, 1 << 16))
-            if 16 - bin(value ^ check.MARMALADE).count("1") < check.MIN_BITS:
+            if 16 - bin(value ^ check.TALK_SLATE).count("1") < check.MIN_BITS:
                 break
         x16 = to16(*check.read_audio(p))
         msg = torch.tensor([[int(b) for b in format(value, "016b")]])
         with torch.no_grad():
             y = x16 + gen.get_watermark(x16.reshape(1, 1, -1), check.RATE, message=msg).reshape(-1)
         run("other", os.path.basename(p), y.numpy(), check.RATE, message_sent=value,
-            bits_sent=16 - bin(value ^ check.MARMALADE).count("1"))
+            bits_sent=16 - bin(value ^ check.TALK_SLATE).count("1"))
         cut = int(cuts.integers(8, check.GRID - 8))
         run("other_cut", os.path.basename(p), y.numpy()[cut:], check.RATE, conditions=("as_is",), message_sent=value)
 
