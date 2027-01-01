@@ -6,6 +6,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.util.Log
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -18,6 +19,9 @@ object AudioFileReader {
     /** Only so much of a longer file is read: a voice needs seconds. */
     const val MAX_SECONDS = 180
 
+    private const val TAG = "AudioFileReader"
+    private const val PLAIN_BYTES = 1 shl 18
+    private val PLAIN = setOf(AudioFormat.ENCODING_PCM_16BIT, AudioFormat.ENCODING_PCM_FLOAT)
     private const val WAIT_US = 10_000L
     private const val GIVE_UP_MS = 60_000L
 
@@ -31,13 +35,18 @@ object AudioFileReader {
             } ?: throw IOException("no sound in this file")
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
-            val codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+            val mime = format.getString(MediaFormat.KEY_MIME)!!
+            val started = System.nanoTime()
+            if (mime == MediaFormat.MIMETYPE_AUDIO_RAW && encoding(format) in PLAIN) {
+                val (sound, rate) = plain(extractor, format)
+                return@runInterruptible done(sound, rate, sampleRate, mime, started)
+            }
+            val codec = MediaCodec.createDecoderByType(mime)
             try {
                 codec.configure(format, null, null, 0)
                 codec.start()
                 val (sound, rate) = decode(codec, extractor, format)
-                if (sound.isEmpty()) throw IOException("no sound in this file")
-                SincResampler(rate, sampleRate).process(sound)
+                done(sound, rate, sampleRate, mime, started)
             } finally {
                 runCatching { codec.stop() }
                 codec.release()
@@ -49,6 +58,48 @@ object AudioFileReader {
         } finally {
             extractor.release()
         }
+    }
+
+    private fun done(sound: FloatArray, rate: Int, sampleRate: Int, mime: String, started: Long): FloatArray {
+        if (sound.isEmpty()) throw IOException("no sound in this file")
+        return SincResampler(rate, sampleRate).process(sound).also {
+            Log.i(TAG, "read ${sound.size / rate} s of $mime in ${(System.nanoTime() - started) / 1_000_000} ms")
+        }
+    }
+
+    private fun encoding(format: MediaFormat): Int =
+        if (format.containsKey(MediaFormat.KEY_PCM_ENCODING)) format.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
+
+    /** WAV and FLAC come out of the extractor as plain samples. Android's "decoder" for those only copies them, and takes longer than FLAC itself. */
+    private fun plain(extractor: MediaExtractor, format: MediaFormat): Pair<FloatArray, Int> {
+        val rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        val channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        val float = encoding(format) == AudioFormat.ENCODING_PCM_FLOAT
+        val size = if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 0
+        val buf = ByteBuffer.allocateDirect(maxOf(size, PLAIN_BYTES)).order(ByteOrder.LITTLE_ENDIAN)
+        val blocks = ArrayList<FloatArray>()
+        var frames = 0
+        while (frames < MAX_SECONDS * rate) {
+            if (Thread.interrupted()) throw InterruptedException()
+            buf.clear()
+            val n = extractor.readSampleData(buf, 0)
+            if (n < 0) break
+            buf.position(0)
+            buf.limit(n)
+            blocks += mono(buf.slice().order(ByteOrder.LITTLE_ENDIAN), channels, float).also { frames += it.size }
+            extractor.advance()
+        }
+        return joined(blocks, frames) to rate
+    }
+
+    private fun joined(blocks: List<FloatArray>, frames: Int): FloatArray {
+        val all = FloatArray(frames)
+        var at = 0
+        for (b in blocks) {
+            b.copyInto(all, at)
+            at += b.size
+        }
+        return all
     }
 
     private fun decode(codec: MediaCodec, extractor: MediaExtractor, input: MediaFormat): Pair<FloatArray, Int> {
@@ -95,13 +146,7 @@ object AudioFileReader {
             codec.releaseOutputBuffer(o, false)
             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || frames >= MAX_SECONDS * rate) break
         }
-        val all = FloatArray(frames)
-        var at = 0
-        for (b in blocks) {
-            b.copyInto(all, at)
-            at += b.size
-        }
-        return all to rate
+        return joined(blocks, frames) to rate
     }
 
     /** All channels as one, -1 to 1. */
