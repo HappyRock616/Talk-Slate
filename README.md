@@ -1,5 +1,7 @@
 # Talk Slate
 
+![Talk Slate: text-to-speech for Android. Give your apps a natural voice. Keep every word on your phone.](docs/images/hero.png)
+
 Text-to-speech for Android that runs on the phone. It works as the phone's
 speech engine, so every app that reads aloud can use it, and each app can have
 a voice of its own.
